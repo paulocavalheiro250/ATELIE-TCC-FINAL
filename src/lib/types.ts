@@ -32,12 +32,14 @@ export type Produto = {
   publicado: boolean;
   destaque: boolean;
   quantidade: number;
+  tabelaMedidaId: string | null;
   imagens: ProdutoImagem[];
 };
 
 export type TabelaMedidas = {
   id: string;
-  categoriaId: string;
+  nome: string;
+  categoriaId: string | null;
   conteudo: string;
 };
 

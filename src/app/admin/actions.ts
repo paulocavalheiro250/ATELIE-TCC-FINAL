@@ -269,6 +269,9 @@ export async function salvarItem(_estado: Resultado, formData: FormData): Promis
     }
   }
 
+  const tabelaMedidaId = texto(formData, "tabelaMedidaId");
+  if (tabelaMedidaId && !uuidValido(tabelaMedidaId)) return desistir("Tabela de medidas inválida.");
+
   const campos = {
     categoria_id: categoriaId,
     tipo,
@@ -282,6 +285,7 @@ export async function salvarItem(_estado: Resultado, formData: FormData): Promis
     publicado: formData.get("publicado") === "on",
     destaque: formData.get("destaque") === "on",
     quantidade,
+    tabela_medida_id: tabelaMedidaId || null,
   };
 
   let produtoId = idInformado;
@@ -311,25 +315,30 @@ export async function salvarItem(_estado: Resultado, formData: FormData): Promis
     produtoId = String(data.id);
   }
 
-  const medidasConteudo = String(formData.get("medidasConteudo") ?? "");
-  if (medidasConteudo.length > 8000) return desistir("Tabela de medidas muito longa.");
-  const { data: medidasExistente, error: erroMedidasLeitura } = await supabase
-    .from("tabelas_medidas")
-    .select("id")
-    .eq("categoria_id", categoriaId)
-    .maybeSingle();
-  if (erroMedidasLeitura) return desistir("Erro ao salvar tabela de medidas.");
-  if (medidasExistente?.id) {
-    const { error: erroMedidas } = await supabase
-      .from("tabelas_medidas")
-      .update({ conteudo: medidasConteudo })
-      .eq("categoria_id", categoriaId);
-    if (erroMedidas) return desistir("Erro ao salvar tabela de medidas.");
-  } else if (medidasConteudo.trim()) {
-    const { error: erroMedidas } = await supabase
-      .from("tabelas_medidas")
-      .insert({ categoria_id: categoriaId, conteudo: medidasConteudo });
-    if (erroMedidas) return desistir("Erro ao salvar tabela de medidas.");
+  if (tamanhos.itens.length > 0) {
+    const { data: estoquesAtuais } = await supabase
+      .from("produto_estoques")
+      .select("tamanho, quantidade")
+      .eq("produto_id", produtoId);
+    const mapa = new Map(
+      (estoquesAtuais ?? []).map((linha) => [String(linha.tamanho), Number(linha.quantidade) || 0]),
+    );
+    const linhas = tamanhos.itens.map((tamanho, indice) => ({
+      produto_id: produtoId,
+      tamanho,
+      quantidade: mapa.has(tamanho)
+        ? Number(mapa.get(tamanho))
+        : indice === 0 && !mapa.size
+          ? quantidade
+          : 0,
+    }));
+    await supabase.from("produto_estoques").delete().eq("produto_id", produtoId);
+    if (linhas.length) {
+      const { error: erroEstoque } = await supabase.from("produto_estoques").insert(linhas);
+      if (erroEstoque) return desistir("Erro ao sincronizar estoque por tamanho.");
+    }
+    const total = linhas.reduce((soma, linha) => soma + linha.quantidade, 0);
+    await supabase.from("produtos").update({ quantidade: total }).eq("id", produtoId);
   }
 
   const erroFotos = await sincronizarFotos(supabase, produtoId, fotos);
@@ -432,37 +441,104 @@ export async function renomearCategoria(_estado: Resultado, formData: FormData):
   redirect("/admin/categorias?aviso=renomeada");
 }
 
-export async function salvarMedidas(_estado: Resultado, formData: FormData): Promise<Resultado> {
+export async function criarTabelaMedidas(_estado: Resultado, formData: FormData): Promise<Resultado> {
   await exigir();
-  const categoriaId = texto(formData, "categoriaId");
+  const nome = texto(formData, "nome");
   const conteudo = String(formData.get("conteudo") ?? "");
-  if (!uuidValido(categoriaId)) return { erro: "Categoria não encontrada." };
-  if (conteudo.length > 8000) return { erro: "Texto muito longo." };
+  if (!nome) return { erro: "Informe o nome da tabela." };
+  if (nome.length > 80) return { erro: "Nome muito longo." };
+  if (conteudo.length > 8000) return { erro: "Tabela de medidas muito longa." };
 
   const supabase = await createClient();
-  const { data: existente, error: erroLeitura } = await supabase
+  const { data, error } = await supabase
     .from("tabelas_medidas")
-    .select("id")
-    .eq("categoria_id", categoriaId)
-    .maybeSingle();
-  if (erroLeitura) return { erro: "Erro ao salvar medidas." };
-
-  if (existente?.id) {
-    const { data, error } = await supabase
-      .from("tabelas_medidas")
-      .update({ conteudo })
-      .eq("categoria_id", categoriaId)
-      .select("id");
-    if (error) return { erro: erroBanco(error, "Erro ao salvar medidas.") };
-    if (!data?.length) return { erro: "Erro ao salvar medidas." };
-  } else {
-    const { data, error } = await supabase.from("tabelas_medidas").insert({ categoria_id: categoriaId, conteudo }).select("id");
-    if (error) return { erro: erroBanco(error, "Erro ao salvar medidas.") };
-    if (!data?.length) return { erro: "Erro ao salvar medidas." };
-  }
+    .insert({ nome, conteudo, categoria_id: null })
+    .select("id");
+  if (error) return { erro: erroBanco(error, "Erro ao criar tabela de medidas.") };
+  if (!data?.length) return { erro: "Erro ao criar tabela de medidas." };
 
   recarregar();
-  return { ok: "Medidas salvas." };
+  redirect("/admin/medidas?aviso=tabela-criada");
+}
+
+export async function salvarTabelaMedidas(_estado: Resultado, formData: FormData): Promise<Resultado> {
+  await exigir();
+  const id = texto(formData, "id");
+  const nome = texto(formData, "nome");
+  const conteudo = String(formData.get("conteudo") ?? "");
+  if (!uuidValido(id)) return { erro: "Tabela não encontrada." };
+  if (!nome) return { erro: "Informe o nome da tabela." };
+  if (nome.length > 80) return { erro: "Nome muito longo." };
+  if (conteudo.length > 8000) return { erro: "Tabela de medidas muito longa." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tabelas_medidas")
+    .update({ nome, conteudo })
+    .eq("id", id)
+    .select("id");
+  if (error) return { erro: erroBanco(error, "Erro ao salvar tabela de medidas.") };
+  if (!data?.length) return { erro: "Tabela não encontrada." };
+
+  recarregar();
+  redirect("/admin/medidas?aviso=tabela-salva");
+}
+
+export async function excluirTabelaMedidas(formData: FormData) {
+  await exigir();
+  const id = texto(formData, "id");
+  if (!uuidValido(id)) redirect("/admin/medidas?aviso=erro");
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("tabelas_medidas").delete().eq("id", id);
+  if (error) redirect("/admin/medidas?aviso=erro");
+
+  recarregar();
+  redirect("/admin/medidas?aviso=tabela-excluida");
+}
+
+export async function atualizarEstoqueProduto(_estado: Resultado, formData: FormData): Promise<Resultado> {
+  await exigir();
+  const produtoId = texto(formData, "produtoId");
+  if (!uuidValido(produtoId)) return { erro: "Produto inválido." };
+
+  const supabase = await createClient();
+  const { data: produto, error: erroProduto } = await supabase
+    .from("produtos")
+    .select("id, tamanhos, quantidade")
+    .eq("id", produtoId)
+    .maybeSingle();
+  if (erroProduto || !produto) return { erro: "Produto não encontrado." };
+
+  const tamanhos = Array.isArray(produto.tamanhos) ? produto.tamanhos.map(String) : [];
+  if (tamanhos.length > 0) {
+    const linhas = [];
+    for (const tamanho of tamanhos) {
+      const bruto = texto(formData, `qtd_${tamanho}`).replace(/\D/g, "");
+      const quantidade = bruto ? Number(bruto) : 0;
+      if (!Number.isInteger(quantidade) || quantidade < 0) {
+        return { erro: `Quantidade inválida para o tamanho ${tamanho}.` };
+      }
+      linhas.push({ produto_id: produtoId, tamanho, quantidade });
+    }
+    await supabase.from("produto_estoques").delete().eq("produto_id", produtoId);
+    const { error: erroEstoque } = await supabase.from("produto_estoques").insert(linhas);
+    if (erroEstoque) return { erro: "Erro ao atualizar estoque." };
+    const total = linhas.reduce((soma, linha) => soma + linha.quantidade, 0);
+    const { error } = await supabase.from("produtos").update({ quantidade: total }).eq("id", produtoId);
+    if (error) return { erro: "Erro ao atualizar estoque." };
+  } else {
+    const bruto = texto(formData, "quantidade").replace(/\D/g, "");
+    const quantidade = bruto ? Number(bruto) : 0;
+    if (!Number.isInteger(quantidade) || quantidade < 0) return { erro: "Quantidade inválida." };
+    const { error } = await supabase.from("produtos").update({ quantidade }).eq("id", produtoId);
+    if (error) return { erro: "Erro ao atualizar estoque." };
+    await supabase.from("produto_estoques").delete().eq("produto_id", produtoId);
+  }
+
+  revalidatePath("/admin/estoque");
+  revalidatePath("/", "layout");
+  return { ok: "Estoque atualizado." };
 }
 
 export async function excluirCategoria(formData: FormData) {

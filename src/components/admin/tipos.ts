@@ -27,5 +27,17 @@ export type ItemFormulario = {
   publicado: boolean;
   destaque: boolean;
   quantidade: number;
+  tabelaMedidaId: string | null;
   imagens: FotoItem[];
+};
+
+export type TabelaMedidaOpcao = {
+  id: string;
+  nome: string;
+  conteudo: string;
+};
+
+export type EstoqueTamanho = {
+  tamanho: string;
+  quantidade: number;
 };

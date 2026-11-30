@@ -12,6 +12,7 @@ const PRINCIPAIS = [
   { href: "/admin/produtos", rotulo: "Produtos", icone: "caixa" },
   { href: "/admin/produtos/novo", rotulo: "Adicionar produto", icone: "mais" },
   { href: "/admin/categorias", rotulo: "Categorias", icone: "etiqueta" },
+  { href: "/admin/medidas", rotulo: "Medidas", icone: "etiqueta" },
   { href: "/admin/estoque", rotulo: "Estoque", icone: "estoque" },
   { href: "/admin/configuracoes", rotulo: "Configurações", icone: "engrenagem" },
 ] as const;

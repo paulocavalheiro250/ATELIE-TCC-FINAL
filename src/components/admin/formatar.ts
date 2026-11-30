@@ -25,6 +25,9 @@ const AVISOS: Record<string, string> = {
   "categoria-excluida": "Categoria excluída.",
   "categoria-com-produtos": "Remova os produtos dessa categoria antes.",
   "categoria-com-filhas": "Remova as subcategorias antes.",
+  "tabela-criada": "Tabela de medidas criada.",
+  "tabela-salva": "Tabela de medidas salva.",
+  "tabela-excluida": "Tabela de medidas excluída.",
 };
 
 export function painelConfigurado() {

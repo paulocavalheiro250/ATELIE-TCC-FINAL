@@ -27,6 +27,7 @@ export const produtos: Produto[] = [
     publicado: true,
     destaque: true,
     quantidade: 10,
+    tabelaMedidaId: null,
     imagens: [
       {
         id: "foto-1",

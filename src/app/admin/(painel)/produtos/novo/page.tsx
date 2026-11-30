@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { FormularioItem } from "@/components/admin/FormularioItem";
-import { guardarEntrada, lerCategorias, lerMedidasCategorias } from "@/components/admin/consultas";
+import { guardarEntrada, lerCategorias, lerTabelasMedidas } from "@/components/admin/consultas";
 import styles from "@/components/admin/admin.module.css";
 
 export default function Page() {
@@ -14,7 +14,7 @@ export default function Page() {
 
 async function Novo() {
   await guardarEntrada();
-  const [categorias, medidas] = await Promise.all([lerCategorias(), lerMedidasCategorias()]);
+  const [categorias, tabelas] = await Promise.all([lerCategorias(), lerTabelasMedidas()]);
 
   return (
     <section className={styles.blocoEditar}>
@@ -28,7 +28,7 @@ async function Novo() {
           Crie uma <Link href="/admin/categorias">categoria</Link> antes.
         </p>
       ) : null}
-      <FormularioItem categorias={categorias.lista} medidas={medidas} />
+      <FormularioItem categorias={categorias.lista} tabelasMedidas={tabelas.lista} />
     </section>
   );
 }

@@ -64,6 +64,7 @@ export async function listarItensAdmin(): Promise<Produto[]> {
       publicado: linha.publicado,
       destaque: linha.destaque,
       quantidade: Number(linha.quantidade) || 0,
+      tabelaMedidaId: null,
       imagens: fotos
         .map((foto) => ({
           id: String(foto.id),

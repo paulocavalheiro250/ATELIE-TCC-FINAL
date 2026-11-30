@@ -826,6 +826,47 @@
   padding: 28px 28px 22px;
 }
 
+.modalLargo {
+  width: min(920px, 100%);
+  max-height: min(90vh, 900px);
+  overflow: auto;
+}
+
+.gradeMedidas,
+.gradeEstoqueTamanhos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.listaMedidasLinhas {
+  display: grid;
+  gap: 10px;
+}
+
+.linhaMedidaEdit {
+  display: grid;
+  grid-template-columns: minmax(70px, 0.7fr) repeat(auto-fit, minmax(90px, 1fr)) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.editorEstoque,
+.estoqueExpandido {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.editorEstoque {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px solid #eadfd4;
+  border-radius: 14px;
+  background: #fffaf6;
+}
+
 .modalTopo {
   display: flex;
   align-items: center;

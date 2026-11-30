@@ -33,6 +33,7 @@ type LinhaProduto = {
   publicado: boolean;
   destaque: boolean;
   quantidade: number | null;
+  tabela_medida_id?: string | null;
   categorias: { nome: string; slug: string } | { nome: string; slug: string }[] | null;
   produto_imagens: LinhaImagem[] | null;
 };
@@ -72,6 +73,7 @@ function mapearProduto(linha: LinhaProduto): Produto {
     publicado: linha.publicado,
     destaque: linha.destaque,
     quantidade: Number(linha.quantidade) || 0,
+    tabelaMedidaId: linha.tabela_medida_id ? String(linha.tabela_medida_id) : null,
     imagens: (linha.produto_imagens ?? []).map(mapearImagem).sort((a, b) => a.ordem - b.ordem),
   };
 }
@@ -119,7 +121,7 @@ export async function getProdutos(filtro: FiltroCatalogo = {}): Promise<Produto[
 
   let consulta = supabase
     .from("produtos")
-    .select("id, slug, categoria_id, tipo, nome, descricao, preco, tamanhos, cores, sob_encomenda, prazo_texto, publicado, destaque, quantidade, categorias(nome, slug), produto_imagens(id, caminho, legenda, ordem)")
+    .select("id, slug, categoria_id, tipo, nome, descricao, preco, tamanhos, cores, sob_encomenda, prazo_texto, publicado, destaque, quantidade, tabela_medida_id, categorias(nome, slug), produto_imagens(id, caminho, legenda, ordem)")
     .order("criado_em", { ascending: false });
 
   if (!filtro.incluirOcultos) consulta = consulta.eq("publicado", true);
@@ -144,13 +146,36 @@ export async function getMedidas(categoriaId: string): Promise<TabelaMedidas | n
   if (!supabase) return medidas.find((item) => item.categoriaId === categoriaId) ?? null;
   const { data, error } = await supabase
     .from("tabelas_medidas")
-    .select("id, categoria_id, conteudo")
+    .select("id, nome, categoria_id, conteudo")
     .eq("categoria_id", categoriaId)
     .order("id", { ascending: true })
     .limit(1);
   const linha = data?.[0];
   if (error || !linha) return null;
-  return { id: linha.id, categoriaId: linha.categoria_id, conteudo: linha.conteudo };
+  return {
+    id: linha.id,
+    nome: String(linha.nome ?? "Tabela de medidas"),
+    categoriaId: linha.categoria_id,
+    conteudo: linha.conteudo,
+  };
+}
+
+export async function getMedidasPorId(id: string): Promise<TabelaMedidas | null> {
+  if (!id) return null;
+  const supabase = createPublicClient();
+  if (!supabase) return medidas.find((item) => item.id === id) ?? null;
+  const { data, error } = await supabase
+    .from("tabelas_medidas")
+    .select("id, nome, categoria_id, conteudo")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    nome: String(data.nome ?? "Tabela de medidas"),
+    categoriaId: data.categoria_id,
+    conteudo: data.conteudo,
+  };
 }
 
 export async function getConfiguracao(): Promise<Configuracao> {

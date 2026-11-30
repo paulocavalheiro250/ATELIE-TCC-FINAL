@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getCategorias, getConfiguracao, getMedidas, getProduto, getProdutos } from "@/lib/data/read";
+import {
+  getCategorias,
+  getConfiguracao,
+  getMedidas,
+  getMedidasPorId,
+  getProduto,
+  getProdutos,
+} from "@/lib/data/read";
 import { Galeria } from "@/components/site/galeria";
 import { SeletorVariantes } from "@/components/site/seletor-variantes";
 import { TabelaMedidas } from "@/components/site/tabela-medidas";
@@ -44,7 +51,8 @@ async function Ficha({ params }: { params: Promise<Params> }) {
   const disponivel = produto.publicado && (produto.quantidade > 0 || produto.sobEncomenda);
   const categoria = categorias.find((c) => c.id === produto.categoriaId);
   const pai = categorias.find((c) => c.id === categoria?.categoriaPaiId);
-  let medidas = await getMedidas(produto.categoriaId);
+  let medidas = produto.tabelaMedidaId ? await getMedidasPorId(produto.tabelaMedidaId) : null;
+  if (!medidas?.conteudo) medidas = await getMedidas(produto.categoriaId);
   if (!medidas?.conteudo && pai) medidas = await getMedidas(pai.id);
   const vestuario = ehVestuario(produto.categoriaSlug, produto.categoriaNome, pai?.slug);
   const avisoProva = vestuario || produto.sobEncomenda;
@@ -105,7 +113,7 @@ async function Ficha({ params }: { params: Promise<Params> }) {
             whatsapp={config.whatsapp}
             precoLabel={textoPreco(produto)}
           />
-          {vestuario && medidas?.conteudo ? <TabelaMedidas conteudo={medidas.conteudo} /> : null}
+          {medidas?.conteudo ? <TabelaMedidas conteudo={medidas.conteudo} /> : null}
         </div>
       </div>
     </article>

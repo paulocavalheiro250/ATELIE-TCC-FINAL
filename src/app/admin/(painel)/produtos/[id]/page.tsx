@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { CaixaAviso } from "@/components/admin/CaixaAviso";
 import { FormularioItem } from "@/components/admin/FormularioItem";
-import { guardarEntrada, lerCategorias, lerItem, lerMedidasCategorias } from "@/components/admin/consultas";
+import { guardarEntrada, lerCategorias, lerItem, lerTabelasMedidas } from "@/components/admin/consultas";
 import { primeiro, uuidValido } from "@/components/admin/formatar";
 import styles from "@/components/admin/admin.module.css";
 
@@ -35,10 +35,10 @@ async function Editor({
 }
 
 async function Item({ id, aviso }: { id: string; aviso?: string }) {
-  const [leitura, categorias, medidas] = await Promise.all([
+  const [leitura, categorias, tabelas] = await Promise.all([
     lerItem(id),
     lerCategorias(),
-    lerMedidasCategorias(),
+    lerTabelasMedidas(),
   ]);
 
   if (leitura.erro) return <p className={styles.erro}>{leitura.erro}</p>;
@@ -52,7 +52,11 @@ async function Item({ id, aviso }: { id: string; aviso?: string }) {
       </header>
       <CaixaAviso aviso={aviso} />
       {categorias.erro ? <p className={styles.erro}>{categorias.erro}</p> : null}
-      <FormularioItem categorias={categorias.lista} medidas={medidas} item={leitura.item} />
+      <FormularioItem
+        categorias={categorias.lista}
+        tabelasMedidas={tabelas.lista}
+        item={leitura.item}
+      />
     </section>
   );
 }

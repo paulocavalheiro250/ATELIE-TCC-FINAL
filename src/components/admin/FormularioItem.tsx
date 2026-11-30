@@ -14,7 +14,7 @@ import {
   urlPublica,
 } from "./formatar";
 import { BotaoEnviar } from "./BotaoEnviar";
-import type { CategoriaOpcao, ItemFormulario, Resultado } from "./tipos";
+import type { CategoriaOpcao, ItemFormulario, Resultado, TabelaMedidaOpcao } from "./tipos";
 import styles from "./admin.module.css";
 
 type FotoEstado = {
@@ -74,11 +74,11 @@ function IconeFoto() {
 
 export function FormularioItem({
   categorias,
-  medidas = {},
+  tabelasMedidas = [],
   item,
 }: {
   categorias: CategoriaOpcao[];
-  medidas?: Record<string, string>;
+  tabelasMedidas?: TabelaMedidaOpcao[];
   item?: ItemFormulario;
 }) {
   const editando = Boolean(item);
@@ -96,7 +96,7 @@ export function FormularioItem({
   const [sobEncomenda, setSobEncomenda] = useState(item?.sobEncomenda ?? false);
   const [prazo, setPrazo] = useState(item?.prazoTexto ?? "");
   const [categoriaId, setCategoriaId] = useState(item?.categoriaId ?? "");
-  const [medidasTexto, setMedidasTexto] = useState(() => medidas[item?.categoriaId ?? ""] ?? "");
+  const [tabelaMedidaId, setTabelaMedidaId] = useState(item?.tabelaMedidaId ?? "");
 
   useEffect(() => {
     fotosRef.current = fotos;
@@ -235,18 +235,20 @@ export function FormularioItem({
     <label className={styles.campo}>
       <span>Tabela de medidas</span>
       <p className={styles.ajudaRedes}>
-        Uma linha por linha da tabela; colunas separadas por | (ex.: Tamanho|Busto|Cintura). Fica
-        ligada à categoria selecionada.
+        Opcional. Cadastre tabelas em Medidas e vincule aqui quando o produto tiver tamanhos.
       </p>
-      <textarea
-        name="medidasConteudo"
-        rows={5}
-        maxLength={8000}
-        value={medidasTexto}
-        onChange={(event) => setMedidasTexto(event.target.value)}
-        placeholder={"Tamanho|Busto|Cintura\nP|86|66\nM|90|70"}
-        disabled={!categoriaId}
-      />
+      <select
+        name="tabelaMedidaId"
+        value={tabelaMedidaId}
+        onChange={(event) => setTabelaMedidaId(event.target.value)}
+      >
+        <option value="">Sem tabela de medidas</option>
+        {tabelasMedidas.map((tabela) => (
+          <option key={tabela.id} value={tabela.id}>
+            {tabela.nome}
+          </option>
+        ))}
+      </select>
     </label>
   );
 
@@ -257,11 +259,7 @@ export function FormularioItem({
         name="categoriaId"
         required
         value={categoriaId}
-        onChange={(event) => {
-          const id = event.target.value;
-          setCategoriaId(id);
-          setMedidasTexto(medidas[id] ?? "");
-        }}
+        onChange={(event) => setCategoriaId(event.target.value)}
       >
         <option value="">{editando ? "Selecione" : "Selecione uma categoria"}</option>
         {opcoes.map(({ categoria }) => (

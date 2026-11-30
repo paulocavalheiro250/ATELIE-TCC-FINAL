@@ -42,8 +42,25 @@ create table if not exists public.produto_imagens (
 
 create table if not exists public.tabelas_medidas (
   id uuid primary key default gen_random_uuid(),
-  categoria_id uuid not null references public.categorias (id) on delete cascade,
+  categoria_id uuid references public.categorias (id) on delete set null,
+  nome text not null default 'Tabela de medidas',
   conteudo text not null default ''
+);
+
+alter table public.tabelas_medidas
+  alter column categoria_id drop not null;
+
+alter table public.tabelas_medidas
+  add column if not exists nome text not null default 'Tabela de medidas';
+
+alter table public.produtos
+  add column if not exists tabela_medida_id uuid references public.tabelas_medidas (id) on delete set null;
+
+create table if not exists public.produto_estoques (
+  produto_id uuid not null references public.produtos (id) on delete cascade,
+  tamanho text not null,
+  quantidade integer not null default 0 check (quantidade >= 0),
+  primary key (produto_id, tamanho)
 );
 
 create table if not exists public.administradores (
@@ -79,6 +96,12 @@ create index if not exists produto_imagens_produto_id_ordem_idx
 
 create index if not exists tabelas_medidas_categoria_id_idx
   on public.tabelas_medidas (categoria_id);
+
+create index if not exists produtos_tabela_medida_id_idx
+  on public.produtos (tabela_medida_id);
+
+create index if not exists produto_estoques_produto_id_idx
+  on public.produto_estoques (produto_id);
 create or replace function private.is_admin()
 returns boolean
 language sql
@@ -99,9 +122,9 @@ grant execute on function private.is_admin() to authenticated;
 
 grant usage on schema public to anon, authenticated, service_role;
 
-grant select on public.categorias, public.produtos, public.produto_imagens, public.tabelas_medidas, public.configuracoes
+grant select on public.categorias, public.produtos, public.produto_imagens, public.tabelas_medidas, public.produto_estoques, public.configuracoes
   to anon, authenticated, service_role;
-grant insert, update, delete on public.categorias, public.produtos, public.produto_imagens, public.tabelas_medidas, public.configuracoes
+grant insert, update, delete on public.categorias, public.produtos, public.produto_imagens, public.tabelas_medidas, public.produto_estoques, public.configuracoes
   to authenticated, service_role;
 
 revoke all on table public.administradores from public, anon;
@@ -112,6 +135,7 @@ alter table public.categorias enable row level security;
 alter table public.produtos enable row level security;
 alter table public.produto_imagens enable row level security;
 alter table public.tabelas_medidas enable row level security;
+alter table public.produto_estoques enable row level security;
 alter table public.administradores enable row level security;
 alter table public.configuracoes enable row level security;
 drop policy if exists "Leitura publica de categorias" on public.categorias;
@@ -249,6 +273,53 @@ with check ((select private.is_admin()));
 
 create policy "Administradora remove medidas"
 on public.tabelas_medidas for delete
+to authenticated
+using ((select private.is_admin()));
+
+drop policy if exists "Visitante le estoques de produtos publicados" on public.produto_estoques;
+drop policy if exists "Autenticada le estoques" on public.produto_estoques;
+drop policy if exists "Administradora insere estoques" on public.produto_estoques;
+drop policy if exists "Administradora atualiza estoques" on public.produto_estoques;
+drop policy if exists "Administradora remove estoques" on public.produto_estoques;
+
+create policy "Visitante le estoques de produtos publicados"
+on public.produto_estoques for select
+to anon
+using (
+  exists (
+    select 1
+    from public.produtos
+    where produtos.id = produto_estoques.produto_id
+      and produtos.publicado = true
+  )
+);
+
+create policy "Autenticada le estoques"
+on public.produto_estoques for select
+to authenticated
+using (
+  (select private.is_admin())
+  or exists (
+    select 1
+    from public.produtos
+    where produtos.id = produto_estoques.produto_id
+      and produtos.publicado = true
+  )
+);
+
+create policy "Administradora insere estoques"
+on public.produto_estoques for insert
+to authenticated
+with check ((select private.is_admin()));
+
+create policy "Administradora atualiza estoques"
+on public.produto_estoques for update
+to authenticated
+using ((select private.is_admin()))
+with check ((select private.is_admin()));
+
+create policy "Administradora remove estoques"
+on public.produto_estoques for delete
 to authenticated
 using ((select private.is_admin()));
 

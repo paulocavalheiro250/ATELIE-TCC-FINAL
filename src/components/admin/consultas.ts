@@ -11,7 +11,7 @@ import { configurado } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import type { Configuracao, TipoItem } from "@/lib/types";
 import { uuidValido } from "./formatar";
-import type { CategoriaOpcao, FotoItem, ItemFormulario } from "./tipos";
+import type { CategoriaOpcao, EstoqueTamanho, FotoItem, ItemFormulario, TabelaMedidaOpcao } from "./tipos";
 
 type LinhaFoto = {
   id: string;
@@ -33,6 +33,7 @@ type LinhaItem = {
   publicado: boolean;
   destaque: boolean;
   quantidade: number | null;
+  tabela_medida_id: string | null;
   produto_imagens: LinhaFoto[] | LinhaFoto | null;
 };
 
@@ -87,7 +88,9 @@ export async function lerCategorias(): Promise<{ lista: CategoriaOpcao[]; erro?:
 export async function lerMedidasCategorias(): Promise<Record<string, string>> {
   if (!configurado()) {
     const mapa: Record<string, string> = {};
-    for (const item of medidasLocais) mapa[item.categoriaId] = item.conteudo;
+    for (const item of medidasLocais) {
+      if (item.categoriaId) mapa[item.categoriaId] = item.conteudo;
+    }
     return mapa;
   }
 
@@ -97,7 +100,59 @@ export async function lerMedidasCategorias(): Promise<Record<string, string>> {
 
   const mapa: Record<string, string> = {};
   for (const linha of data) {
+    if (!linha.categoria_id) continue;
     mapa[String(linha.categoria_id)] = String(linha.conteudo ?? "");
+  }
+  return mapa;
+}
+
+export async function lerTabelasMedidas(): Promise<{ lista: TabelaMedidaOpcao[]; erro?: string }> {
+  if (!configurado()) {
+    return {
+      lista: medidasLocais.map((item) => ({
+        id: item.id,
+        nome: item.nome,
+        conteudo: item.conteudo,
+      })),
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tabelas_medidas")
+    .select("id, nome, conteudo")
+    .order("nome", { ascending: true });
+
+  if (error) return { lista: [], erro: "Erro ao carregar tabelas de medidas." };
+
+  return {
+    lista: (data ?? []).map((linha) => ({
+      id: String(linha.id),
+      nome: String(linha.nome ?? "Tabela de medidas"),
+      conteudo: String(linha.conteudo ?? ""),
+    })),
+  };
+}
+
+export async function lerEstoquesProdutos(): Promise<Record<string, EstoqueTamanho[]>> {
+  if (!configurado()) return {};
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("produto_estoques")
+    .select("produto_id, tamanho, quantidade")
+    .order("tamanho", { ascending: true });
+
+  if (error || !data) return {};
+
+  const mapa: Record<string, EstoqueTamanho[]> = {};
+  for (const linha of data) {
+    const id = String(linha.produto_id);
+    if (!mapa[id]) mapa[id] = [];
+    mapa[id].push({
+      tamanho: String(linha.tamanho),
+      quantidade: Number(linha.quantidade) || 0,
+    });
   }
   return mapa;
 }
@@ -123,6 +178,7 @@ export async function lerItem(id: string): Promise<{ item: ItemFormulario | null
         publicado: item.publicado,
         destaque: item.destaque,
         quantidade: item.quantidade,
+        tabelaMedidaId: item.tabelaMedidaId,
         imagens: item.imagens.map((foto, ordem) => ({
           id: `${item.id}-foto-${ordem}`,
           caminho: foto.caminho,
@@ -136,7 +192,7 @@ export async function lerItem(id: string): Promise<{ item: ItemFormulario | null
   const { data, error } = await supabase
     .from("produtos")
     .select(
-      "id, categoria_id, tipo, nome, descricao, preco, tamanhos, cores, sob_encomenda, prazo_texto, publicado, destaque, quantidade, produto_imagens(id, caminho, ordem)",
+      "id, categoria_id, tipo, nome, descricao, preco, tamanhos, cores, sob_encomenda, prazo_texto, publicado, destaque, quantidade, tabela_medida_id, produto_imagens(id, caminho, ordem)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -168,6 +224,7 @@ export async function lerItem(id: string): Promise<{ item: ItemFormulario | null
       publicado: linha.publicado,
       destaque: linha.destaque,
       quantidade: Number(linha.quantidade) || 0,
+      tabelaMedidaId: linha.tabela_medida_id ? String(linha.tabela_medida_id) : null,
       imagens,
     },
   };
