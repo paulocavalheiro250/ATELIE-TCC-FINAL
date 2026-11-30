@@ -867,6 +867,49 @@
   background: #fffaf6;
 }
 
+.campoTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid #eadfd4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.campoTags input {
+  flex: 1 1 120px;
+  min-width: 100px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  min-height: 28px;
+}
+
+.tagItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f3ebe3;
+  color: #5c463c;
+  font-size: 0.9rem;
+}
+
+.tagRemover {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+  padding: 0;
+}
+
 .modalTopo {
   display: flex;
   align-items: center;

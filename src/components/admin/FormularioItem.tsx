@@ -7,13 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import {
   erroDaFoto,
   extensaoDaImagem,
-  juntarLista,
   MAXIMO_FOTOS,
   painelConfigurado,
   precoParaCampo,
   urlPublica,
 } from "./formatar";
 import { BotaoEnviar } from "./BotaoEnviar";
+import { CampoTags } from "./CampoTags";
 import type { CategoriaOpcao, ItemFormulario, Resultado, TabelaMedidaOpcao } from "./tipos";
 import styles from "./admin.module.css";
 
@@ -330,14 +330,13 @@ export function FormularioItem({
               </label>
             </div>
             <div className={styles.linhaDois}>
-              <label className={styles.campo}>
-                <span>Cor</span>
-                <input name="cores" placeholder="Bege" defaultValue={juntarLista(item?.cores ?? [])} />
-              </label>
-              <label className={styles.campo}>
-                <span>Tamanho</span>
-                <input name="tamanhos" placeholder="30 Cm" defaultValue={juntarLista(item?.tamanhos ?? [])} />
-              </label>
+              <CampoTags nome="cores" rotulo="Cor" iniciais={item?.cores ?? []} placeholder="Ex.: Bege" />
+              <CampoTags
+                nome="tamanhos"
+                rotulo="Tamanho"
+                iniciais={item?.tamanhos ?? []}
+                placeholder="Ex.: P"
+              />
             </div>
           </div>
         </div>
@@ -444,14 +443,8 @@ export function FormularioItem({
             </label>
           </div>
           <div className={styles.linhaDois}>
-            <label className={styles.campo}>
-              <span>Cor</span>
-              <input name="cores" placeholder="Ex: Lilás, Rosa..." />
-            </label>
-            <label className={styles.campo}>
-              <span>Tamanho</span>
-              <input name="tamanhos" placeholder="Ex: 30cm, P, M..." />
-            </label>
+            <CampoTags nome="cores" rotulo="Cor" placeholder="Ex.: Lilás" />
+            <CampoTags nome="tamanhos" rotulo="Tamanho" placeholder="Ex.: P" />
           </div>
         </div>
       </div>
