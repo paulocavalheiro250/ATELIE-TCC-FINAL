@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { exigirAdministradora } from "@/lib/auth";
 import { abrirSessaoLocal, encerrarSessaoLocal } from "@/lib/sessao-local";
+import { COOKIE_PRAZO, abrirPrazo, criarPrazo, opcoesPrazo, renovarPrazo } from "@/lib/sessao-prazo";
 import { configurado } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -24,9 +26,11 @@ type FotoOrdem = { id?: string; caminho: string };
 type FalhaBanco = { message?: string; code?: string } | null;
 
 async function exigir() {
-  const administradora = await exigirAdministradora();
-  if (!administradora) redirect("/admin/login");
-  return administradora;
+  const sessao = await exigirAdministradora();
+  if (sessao.ok) return;
+  if (sessao.motivo === "expirada") redirect("/admin/login?aviso=sessao");
+  if (sessao.motivo === "sem-acesso") redirect("/admin/login?aviso=sem-acesso");
+  redirect("/admin/login");
 }
 
 function texto(formData: FormData, campo: string) {
@@ -631,11 +635,40 @@ export async function entrarLocal(email: string, senha: string): Promise<{ erro?
   return {};
 }
 
-export async function sair() {
+export async function registrarSessao() {
+  if (!configurado()) return { ok: false as const };
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const sessionId = data?.claims && "session_id" in data.claims ? String(data.claims.session_id ?? "") : "";
+  if (error || !data?.claims?.sub || !sessionId) return { ok: false as const };
+
+  const store = await cookies();
+  const atual = abrirPrazo(store.get(COOKIE_PRAZO)?.value);
+  if (atual?.sessao === sessionId) return { ok: !atual.expirada };
+  store.set(COOKIE_PRAZO, criarPrazo(sessionId), opcoesPrazo());
+  return { ok: true as const };
+}
+
+export async function renovarSessao() {
+  const sessao = await exigirAdministradora();
+  if (!sessao.ok) return { ok: false as const };
+
+  const store = await cookies();
+  const prazo = renovarPrazo(store.get(COOKIE_PRAZO)?.value);
+  if (prazo.estado !== "valida") return { ok: false as const };
+  if (prazo.mudou) store.set(COOKIE_PRAZO, prazo.valor, opcoesPrazo());
+  return { ok: true as const };
+}
+
+export async function expirarSessao() {
   await encerrarSessaoLocal();
   if (configurado()) {
     const supabase = await createClient();
     await supabase.auth.signOut();
   }
+}
+
+export async function sair() {
+  await expirarSessao();
   redirect("/admin/login");
 }

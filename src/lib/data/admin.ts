@@ -30,7 +30,7 @@ type Linha = {
 export async function listarItensAdmin(): Promise<Produto[]> {
   if (!configurado()) return produtosLocais;
   const administradora = await exigirAdministradora();
-  if (!administradora) return [];
+  if (!administradora.ok) return [];
 
   const supabase = await createClient();
   const { data, error } = await supabase

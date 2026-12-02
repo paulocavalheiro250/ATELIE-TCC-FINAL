@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { sair } from "@/app/admin/actions";
+import { limparAba } from "@/lib/sessao-constantes";
 import { BotaoEnviar } from "./BotaoEnviar";
 import styles from "./admin.module.css";
 
@@ -175,7 +176,12 @@ export function MenuLinks() {
             <Icone nome="vitrine" />
             Ver Vitrine
           </Link>
-          <form action={sair}>
+          <form
+            action={sair}
+            onSubmit={() => {
+              limparAba();
+            }}
+          >
             <BotaoEnviar className={styles.sair} pendenteTexto="Saindo...">
               <Icone nome="sair" />
               Sair

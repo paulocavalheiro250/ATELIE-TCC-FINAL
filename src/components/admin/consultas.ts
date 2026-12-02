@@ -38,13 +38,10 @@ type LinhaItem = {
 };
 
 export async function guardarEntrada() {
-  const administradora = await exigirAdministradora();
-  if (administradora) return;
-  if (!configurado()) redirect("/admin/login");
-
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (data?.claims?.sub) redirect("/admin/login?aviso=sem-acesso");
+  const sessao = await exigirAdministradora();
+  if (sessao.ok) return;
+  if (sessao.motivo === "expirada") redirect("/admin/login?aviso=sessao");
+  if (sessao.motivo === "sem-acesso") redirect("/admin/login?aviso=sem-acesso");
   redirect("/admin/login");
 }
 

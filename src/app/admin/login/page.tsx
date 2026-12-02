@@ -36,7 +36,7 @@ async function Entrada({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const administradora = await exigirAdministradora();
-  if (administradora) redirect("/admin");
+  if (administradora.ok) redirect("/admin");
 
   const params = await searchParams;
   return (

@@ -2,8 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { entrarLocal, sair } from "@/app/admin/actions";
+import { entrarLocal, registrarSessao, sair } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/client";
+import { marcarAba } from "@/lib/sessao-constantes";
 import { painelConfigurado } from "./formatar";
 import { BotaoEnviar } from "./BotaoEnviar";
 import styles from "./admin.module.css";
@@ -36,6 +37,7 @@ export function LoginForm({ aviso, entradaLocal = false }: { aviso?: string; ent
         setErro(resposta.erro);
         return;
       }
+      marcarAba();
       router.push("/admin");
       router.refresh();
       return;
@@ -43,13 +45,20 @@ export function LoginForm({ aviso, entradaLocal = false }: { aviso?: string; ent
 
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
-    setPendente(false);
-
     if (error) {
+      setPendente(false);
       setErro("Usuário ou senha incorretos.");
       return;
     }
 
+    const registrada = await registrarSessao();
+    setPendente(false);
+    if (!registrada.ok) {
+      setErro("Não foi possível abrir a sessão. Tente novamente.");
+      return;
+    }
+
+    marcarAba();
     router.push("/admin");
     router.refresh();
   }
@@ -85,6 +94,11 @@ export function LoginForm({ aviso, entradaLocal = false }: { aviso?: string; ent
               Sair
             </BotaoEnviar>
           </form>
+        </div>
+      ) : null}
+      {aviso === "sessao" ? (
+        <div className={`${styles.erro} mb-4`} role="status">
+          <p>Sua sessão expirou. Entre novamente.</p>
         </div>
       ) : null}
 
