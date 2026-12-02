@@ -9,9 +9,17 @@ import {
 } from "@/lib/data/fallback";
 import { configurado } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/servico";
 import type { Configuracao, TipoItem } from "@/lib/types";
 import { uuidValido } from "./formatar";
-import type { CategoriaOpcao, EstoqueTamanho, FotoItem, ItemFormulario, TabelaMedidaOpcao } from "./tipos";
+import type {
+  AcessoAdministradora,
+  CategoriaOpcao,
+  EstoqueTamanho,
+  FotoItem,
+  ItemFormulario,
+  TabelaMedidaOpcao,
+} from "./tipos";
 
 type LinhaFoto = {
   id: string;
@@ -225,6 +233,46 @@ export async function lerItem(id: string): Promise<{ item: ItemFormulario | null
       imagens,
     },
   };
+}
+
+export async function lerAdministradores(): Promise<{ lista: AcessoAdministradora[]; erro?: string }> {
+  const sessao = await exigirAdministradora();
+  if (!sessao.ok) {
+    if (sessao.motivo === "expirada") redirect("/admin/login?aviso=sessao");
+    if (sessao.motivo === "sem-acesso") redirect("/admin/login?aviso=sem-acesso");
+    redirect("/admin/login");
+  }
+
+  const servico = createServiceClient();
+  if (!servico) {
+    return { lista: [], erro: "O cadastro de acessos precisa do Supabase configurado." };
+  }
+
+  const { data: linhas, error } = await servico.from("administradores").select("user_id");
+  if (error || !linhas) return { lista: [], erro: "Erro ao carregar os acessos." };
+
+  const ids = linhas.map((linha) => String(linha.user_id));
+  const emails = new Map<string, string>();
+  const porPagina = 200;
+
+  for (let pagina = 1; pagina <= 20 && emails.size < ids.length; pagina += 1) {
+    const { data, error: erroAuth } = await servico.auth.admin.listUsers({ page: pagina, perPage: porPagina });
+    if (erroAuth) return { lista: [], erro: "Erro ao carregar os acessos." };
+    for (const usuario of data.users) {
+      if (ids.includes(usuario.id)) emails.set(usuario.id, usuario.email ?? "");
+    }
+    if (data.users.length < porPagina) break;
+  }
+
+  const lista = ids
+    .map((id) => ({
+      id,
+      email: emails.get(id) || "E-mail indisponível",
+      propria: id === sessao.userId,
+    }))
+    .sort((a, b) => a.email.localeCompare(b.email, "pt-BR"));
+
+  return { lista };
 }
 
 export async function lerConfiguracao(): Promise<{ config: Configuracao | null; erro?: string }> {

@@ -41,3 +41,9 @@ export type EstoqueTamanho = {
   tamanho: string;
   quantidade: number;
 };
+
+export type AcessoAdministradora = {
+  id: string;
+  email: string;
+  propria: boolean;
+};

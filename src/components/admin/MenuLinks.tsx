@@ -16,6 +16,7 @@ const PRINCIPAIS = [
   { href: "/admin/medidas", rotulo: "Medidas", icone: "etiqueta" },
   { href: "/admin/estoque", rotulo: "Estoque", icone: "estoque" },
   { href: "/admin/configuracoes", rotulo: "Configurações", icone: "engrenagem" },
+  { href: "/admin/usuarios", rotulo: "Cadastrar usuários", icone: "usuarios" },
 ] as const;
 
 function atual(caminho: string, href: string) {
@@ -71,6 +72,12 @@ function Icone({ nome }: { nome: string }) {
         <path d="M16 5v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2" />
         <path d="M22 15v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2" />
         <path d="M6 16v-3M12 9V3M18 16v-3" />
+      </>
+    ),
+    usuarios: (
+      <>
+        <circle cx="12" cy="8" r="3.2" />
+        <path d="M5.2 19.2c1.2-2.8 3.4-4.2 6.8-4.2s5.6 1.4 6.8 4.2" />
       </>
     ),
     engrenagem: (

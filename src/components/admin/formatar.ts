@@ -28,6 +28,11 @@ const AVISOS: Record<string, string> = {
   "tabela-criada": "Tabela de medidas criada.",
   "tabela-salva": "Tabela de medidas salva.",
   "tabela-excluida": "Tabela de medidas excluída.",
+  "usuario-criado": "Acesso cadastrado.",
+  "usuario-excluido": "Acesso removido.",
+  "senha-alterada": "Senha alterada.",
+  "proprio-acesso": "Você não pode remover o próprio acesso.",
+  "ultimo-acesso": "Mantenha pelo menos um acesso de administradora.",
 };
 
 export function painelConfigurado() {
@@ -50,7 +55,11 @@ export function mensagemAviso(aviso: string | undefined): { texto: string; erro:
   }
   const texto = AVISOS[aviso];
   if (!texto) return null;
-  const erro = aviso === "categoria-com-produtos" || aviso === "categoria-com-filhas";
+  const erro =
+    aviso === "categoria-com-produtos" ||
+    aviso === "categoria-com-filhas" ||
+    aviso === "proprio-acesso" ||
+    aviso === "ultimo-acesso";
   return { texto, erro };
 }
 

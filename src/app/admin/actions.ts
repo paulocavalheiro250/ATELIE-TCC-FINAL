@@ -8,6 +8,7 @@ import { abrirSessaoLocal, encerrarSessaoLocal } from "@/lib/sessao-local";
 import { COOKIE_PRAZO, abrirPrazo, criarPrazo, opcoesPrazo, renovarPrazo } from "@/lib/sessao-prazo";
 import { configurado } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/servico";
 import {
   caminhoApagavel,
   caminhoSeguro,
@@ -27,7 +28,7 @@ type FalhaBanco = { message?: string; code?: string } | null;
 
 async function exigir() {
   const sessao = await exigirAdministradora();
-  if (sessao.ok) return;
+  if (sessao.ok) return sessao.userId;
   if (sessao.motivo === "expirada") redirect("/admin/login?aviso=sessao");
   if (sessao.motivo === "sem-acesso") redirect("/admin/login?aviso=sem-acesso");
   redirect("/admin/login");
@@ -671,4 +672,101 @@ export async function expirarSessao() {
 export async function sair() {
   await expirarSessao();
   redirect("/admin/login");
+}
+
+function emailDeAcesso(valor: string) {
+  const email = valor.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  return email;
+}
+
+function senhaDeAcesso(valor: string) {
+  if (valor.length < 6) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (valor.length > 72) return "Senha muito longa.";
+  return null;
+}
+
+function erroDeAcesso(mensagem: string, codigo?: string) {
+  if (codigo === "email_exists" || /already been registered|already exists/i.test(mensagem)) {
+    return "Este e-mail já está cadastrado.";
+  }
+  if (codigo === "weak_password" || /password/i.test(mensagem)) return "Escolha uma senha mais forte.";
+  return "Não foi possível salvar o acesso.";
+}
+
+export async function criarAdministradora(_estado: Resultado, formData: FormData): Promise<Resultado> {
+  await exigir();
+  const email = emailDeAcesso(texto(formData, "email"));
+  const senha = String(formData.get("senha") ?? "");
+  const confirmacao = String(formData.get("confirmacao") ?? "");
+  if (!email) return { erro: "Informe um e-mail válido." };
+  const falhaSenha = senhaDeAcesso(senha);
+  if (falhaSenha) return { erro: falhaSenha };
+  if (senha !== confirmacao) return { erro: "A confirmação da senha não confere." };
+
+  const servico = createServiceClient();
+  if (!servico) return { erro: "O cadastro de acessos precisa do Supabase configurado." };
+
+  const criado = await servico.auth.admin.createUser({ email, password: senha, email_confirm: true });
+  if (criado.error || !criado.data.user) {
+    return { erro: erroDeAcesso(criado.error?.message ?? "", criado.error?.code) };
+  }
+
+  const { error } = await servico.from("administradores").insert({ user_id: criado.data.user.id });
+  if (error) {
+    await servico.auth.admin.deleteUser(criado.data.user.id);
+    return { erro: "Não foi possível liberar o acesso." };
+  }
+
+  recarregar();
+  redirect("/admin/usuarios?aviso=usuario-criado");
+}
+
+export async function alterarSenhaAdministradora(_estado: Resultado, formData: FormData): Promise<Resultado> {
+  await exigir();
+  const id = texto(formData, "id");
+  const senha = String(formData.get("senha") ?? "");
+  const confirmacao = String(formData.get("confirmacao") ?? "");
+  if (!uuidValido(id)) return { erro: "Acesso não encontrado." };
+  const falhaSenha = senhaDeAcesso(senha);
+  if (falhaSenha) return { erro: falhaSenha };
+  if (senha !== confirmacao) return { erro: "A confirmação da senha não confere." };
+
+  const servico = createServiceClient();
+  if (!servico) return { erro: "O cadastro de acessos precisa do Supabase configurado." };
+
+  const { data: registro } = await servico.from("administradores").select("user_id").eq("user_id", id).maybeSingle();
+  if (!registro) return { erro: "Acesso não encontrado." };
+
+  const alterado = await servico.auth.admin.updateUserById(id, { password: senha });
+  if (alterado.error) return { erro: erroDeAcesso(alterado.error.message, alterado.error.code) };
+
+  recarregar();
+  redirect("/admin/usuarios?aviso=senha-alterada");
+}
+
+export async function excluirAdministradora(formData: FormData) {
+  const eu = await exigir();
+  const id = texto(formData, "id");
+  if (!uuidValido(id)) redirect("/admin/usuarios?aviso=erro");
+  if (id === eu) redirect("/admin/usuarios?aviso=proprio-acesso");
+
+  const servico = createServiceClient();
+  if (!servico) redirect("/admin/usuarios?aviso=erro");
+
+  const { count, error: erroContagem } = await servico
+    .from("administradores")
+    .select("user_id", { count: "exact", head: true });
+  if (erroContagem) redirect("/admin/usuarios?aviso=erro");
+  if ((count ?? 0) <= 1) redirect("/admin/usuarios?aviso=ultimo-acesso");
+
+  const removido = await servico.auth.admin.deleteUser(id);
+  const ausente = /not found/i.test(removido.error?.message ?? "");
+  if (removido.error && !ausente) redirect("/admin/usuarios?aviso=erro");
+
+  const { error } = await servico.from("administradores").delete().eq("user_id", id);
+  if (error) redirect("/admin/usuarios?aviso=erro");
+
+  recarregar();
+  redirect("/admin/usuarios?aviso=usuario-excluido");
 }
