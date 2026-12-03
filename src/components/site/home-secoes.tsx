@@ -8,25 +8,25 @@ const ENTRADAS = [
     slug: "consertos",
     titulo: "Consertos",
     frase: "Ajustes e reparos com cuidado sob medida.",
-    imagem: "/images/hero-vestido.png",
+    imagem: "/images/entrada-consertos.jpg",
   },
   {
     slug: "acessorios",
     titulo: "Estojos e necessaires",
     frase: "Peças práticas da costura criativa.",
-    imagem: "/images/produtos/estojo-lilas-1.jpg",
+    imagem: "/images/entrada-estojos.jpg",
   },
   {
     slug: "homewear",
     titulo: "Pijamas",
     frase: "Conforto para noites e manhãs tranquilas.",
-    imagem: "/images/hero-sala.png",
+    imagem: "/images/entrada-pijama.jpg",
   },
   {
     slug: "roupas-tematicas",
     titulo: "Fantasias e eventos",
     frase: "Looks especiais para ocasiões marcantes.",
-    imagem: "/images/logo-historia.png",
+    imagem: "/images/entrada-fantasia.jpg",
   },
 ] as const;
 
