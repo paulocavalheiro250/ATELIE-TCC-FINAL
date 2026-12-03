@@ -8,7 +8,6 @@ const campo =
 
 export function FormularioContato({ whatsapp }: { whatsapp: string }) {
   const [nome, setNome] = useState("");
-  const [telefone, setTelefone] = useState("");
   const [email, setEmail] = useState("");
   const [assunto, setAssunto] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -16,7 +15,6 @@ export function FormularioContato({ whatsapp }: { whatsapp: string }) {
   const texto = [
     "Oi! Mensagem pelo site do Dayane Ateliê.",
     nome.trim() ? `Nome: ${nome.trim()}` : "",
-    telefone.trim() ? `WhatsApp: ${telefone.trim()}` : "",
     email.trim() ? `E-mail: ${email.trim()}` : "",
     assunto.trim() ? `Assunto: ${assunto.trim()}` : "",
     mensagem.trim(),
@@ -45,15 +43,6 @@ export function FormularioContato({ whatsapp }: { whatsapp: string }) {
           placeholder="Nome completo"
           value={nome}
           onChange={(event) => setNome(event.target.value)}
-        />
-        <input
-          className={campo}
-          name="telefone"
-          type="tel"
-          required
-          placeholder="WhatsApp / Telefone"
-          value={telefone}
-          onChange={(event) => setTelefone(event.target.value)}
         />
         <input
           className={campo}

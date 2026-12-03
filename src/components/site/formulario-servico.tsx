@@ -124,7 +124,6 @@ export function FormularioServico({ whatsapp }: { whatsapp: string }) {
             required
             onChange={(event) => setNome(event.target.value)}
           />
-          <input className={campo} name="contato" type="tel" placeholder="WhatsApp / Telefone..." required />
         </div>
       </div>
       <div className="mt-4 flex justify-end">
