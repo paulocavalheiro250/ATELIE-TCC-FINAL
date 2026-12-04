@@ -274,6 +274,23 @@
   color: #1e4d32;
 }
 
+.avisoCaixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.avisoFechar {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
 .carregando {
   background: transparent;
   color: var(--brand);

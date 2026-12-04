@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { flushSync } from "react-dom";
 import { salvarItem } from "@/app/admin/actions";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -62,6 +63,15 @@ async function removerFotos(caminhos: string[]) {
   await supabase.storage.from("produtos").remove(caminhos);
 }
 
+function fotosSalvas(origem?: ItemFormulario): FotoEstado[] {
+  return (origem?.imagens ?? []).map((foto) => ({
+    chave: foto.id,
+    id: foto.id,
+    caminho: foto.caminho,
+    previa: urlPublica(foto.caminho),
+  }));
+}
+
 function IconeFoto() {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -82,16 +92,12 @@ export function FormularioItem({
   item?: ItemFormulario;
 }) {
   const editando = Boolean(item);
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fotosRef = useRef<FotoEstado[]>([]);
-  const [fotos, setFotos] = useState<FotoEstado[]>(() =>
-    (item?.imagens ?? []).map((foto) => ({
-      chave: foto.id,
-      id: foto.id,
-      caminho: foto.caminho,
-      previa: urlPublica(foto.caminho),
-    })),
-  );
+  const [versao, setVersao] = useState(0);
+  const [fotos, setFotos] = useState<FotoEstado[]>(() => fotosSalvas(item));
   const [erroArquivo, setErroArquivo] = useState<string | null>(null);
   const [sobEncomenda, setSobEncomenda] = useState(item?.sobEncomenda ?? false);
   const [prazo, setPrazo] = useState(item?.prazoTexto ?? "");
@@ -101,6 +107,29 @@ export function FormularioItem({
   useEffect(() => {
     fotosRef.current = fotos;
   }, [fotos]);
+
+  function restaurar() {
+    setFotos((lista) => {
+      for (const foto of lista) {
+        if (foto.arquivo) URL.revokeObjectURL(foto.previa);
+      }
+      return fotosSalvas(item);
+    });
+    setErroArquivo(null);
+    setSobEncomenda(item?.sobEncomenda ?? false);
+    setPrazo(item?.prazoTexto ?? "");
+    setCategoriaId(item?.categoriaId ?? "");
+    setTabelaMedidaId(item?.tabelaMedidaId ?? "");
+    setVersao((valor) => valor + 1);
+    formRef.current?.reset();
+  }
+
+  function cancelar() {
+    flushSync(() => {
+      restaurar();
+    });
+    router.push("/admin/produtos");
+  }
 
   useEffect(() => {
     const atuais = fotosRef;
@@ -273,7 +302,7 @@ export function FormularioItem({
 
   if (editando) {
     return (
-      <form className={`${styles.cartao} ${styles.formEditar}`} action={acao}>
+      <form ref={formRef} className={`${styles.cartao} ${styles.formEditar}`} action={acao}>
         <input type="hidden" name="id" value={item!.id} />
         <input type="hidden" name="tipo" value={item!.tipo} />
 
@@ -330,8 +359,9 @@ export function FormularioItem({
               </label>
             </div>
             <div className={styles.linhaDois}>
-              <CampoTags nome="cores" rotulo="Cor" iniciais={item?.cores ?? []} placeholder="Ex.: Bege" />
+              <CampoTags key={`cores-${versao}`} nome="cores" rotulo="Cor" iniciais={item?.cores ?? []} placeholder="Ex.: Bege" />
               <CampoTags
+                key={`tamanhos-${versao}`}
                 nome="tamanhos"
                 rotulo="Tamanho"
                 iniciais={item?.tamanhos ?? []}
@@ -384,9 +414,9 @@ export function FormularioItem({
         ) : null}
 
         <div className={styles.acoesEditar}>
-          <Link className={styles.botaoCancelar} href="/admin/produtos">
+          <button className={styles.botaoCancelar} type="button" onClick={cancelar}>
             Cancelar
-          </Link>
+          </button>
           <BotaoEnviar className={styles.botaoSalvar} pendenteTexto="Salvando...">
             Salvar Alterações
           </BotaoEnviar>
@@ -396,7 +426,7 @@ export function FormularioItem({
   }
 
   return (
-    <form className={`${styles.cartao} ${styles.formEditar}`} action={acao}>
+    <form ref={formRef} className={`${styles.cartao} ${styles.formEditar}`} action={acao}>
       <input type="hidden" name="tipo" value="produto" />
       <input type="hidden" name="publicado" value="on" />
 
@@ -443,8 +473,8 @@ export function FormularioItem({
             </label>
           </div>
           <div className={styles.linhaDois}>
-            <CampoTags nome="cores" rotulo="Cor" placeholder="Ex.: Lilás" />
-            <CampoTags nome="tamanhos" rotulo="Tamanho" placeholder="Ex.: P" />
+            <CampoTags key={`cores-${versao}`} nome="cores" rotulo="Cor" placeholder="Ex.: Lilás" />
+            <CampoTags key={`tamanhos-${versao}`} nome="tamanhos" rotulo="Tamanho" placeholder="Ex.: P" />
           </div>
         </div>
       </div>
@@ -494,9 +524,9 @@ export function FormularioItem({
       ) : null}
 
       <div className={styles.acoesEditar}>
-        <Link className={styles.botaoCancelar} href="/admin/produtos">
+        <button className={styles.botaoCancelar} type="button" onClick={cancelar}>
           Cancelar
-        </Link>
+        </button>
         <BotaoEnviar className={styles.botaoSalvar} pendenteTexto="Salvando...">
           Adicionar Produto
         </BotaoEnviar>
